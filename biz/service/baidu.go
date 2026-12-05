@@ -331,3 +331,7 @@ func (c *BaiduClient) GetRemoteMarketRisk(ctx context.Context) ([]*model.Unusual
 func (c *BaiduClient) GetRemoteUnusualPredict(ctx context.Context) ([]*model.UnusualPredict, error) {
 	return nil, fmt.Errorf("not implemented")
 }
+
+func (c *BaiduClient) GetRemoteLimitUpStock(ctx context.Context, date string) ([]*model.EasyMoneyLimitUpStock, error) {
+	return nil, fmt.Errorf("not implemented")
+}

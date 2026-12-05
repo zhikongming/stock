@@ -8,6 +8,88 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/normalize/8.0.1/normalize.min.css">
     <link rel="stylesheet" href="./common.css">
     <script src="./common.js"></script>
+    <style>
+        /* 断板股票灰色样式 */
+        .broken-stock-item {
+            opacity: 0.55;
+        }
+        .broken-limitup-stock-name {
+            color: #94a3b8 !important;
+            text-decoration: none;
+            font-weight: 500;
+            text-decoration: line-through;
+            text-decoration-color: #cbd5e1;
+            text-decoration-thickness: 1px;
+        }
+        .broken-limitup-stock-name:hover {
+            color: #64748b !important;
+        }
+        .broken-limitup-industry-name {
+            color: #cbd5e1;
+            font-size: 12px;
+            margin-left: 4px;
+        }
+        .broken-icon {
+            color: #cbd5e1;
+            font-size: 11px;
+            margin-right: 2px;
+        }
+        .broken-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            font-weight: 500;
+            background-color: rgba(148, 163, 184, 0.15);
+            color: #94a3b8;
+            margin-left: 6px;
+        }
+
+        /* 股票详情悬浮提示框 */
+        .stock-tooltip {
+            position: fixed;
+            z-index: 9999;
+            background: #1e293b;
+            color: #f1f5f9;
+            border-radius: 8px;
+            padding: 12px 16px;
+            font-size: 13px;
+            line-height: 1.8;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+            min-width: 180px;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.15s ease;
+        }
+        .stock-tooltip.show {
+            opacity: 1;
+        }
+        .stock-tooltip .tooltip-header {
+            font-weight: 600;
+            color: #fbbf24;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            padding-bottom: 6px;
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+        .stock-tooltip .tooltip-row {
+            display: flex;
+            justify-content: space-between;
+            gap: 20px;
+        }
+        .stock-tooltip .tooltip-label {
+            color: #94a3b8;
+        }
+        .stock-tooltip .tooltip-value {
+            font-weight: 500;
+        }
+        .stock-tooltip .tooltip-value.up {
+            color: #f87171;
+        }
+        .stock-tooltip .tooltip-value.down {
+            color: #4ade80;
+        }
+    </style>
 </head>
 <body>
     <div class="page-container">
@@ -48,6 +130,9 @@
         </div>
     </div>
 
+    <!-- 悬浮提示框 -->
+    <div id="stock-tooltip" class="stock-tooltip"></div>
+
     <script>
         // 获取DOM元素
         const resultContainer = document.getElementById('result-container');
@@ -56,60 +141,201 @@
         const emptyResult = document.getElementById('empty-result');
 
         let stockList = [];
+        const tooltip = document.getElementById('stock-tooltip');
+        let tooltipTimer = null;
+
+        // 显示 tooltip
+        function showTooltip(event, stock) {
+            if (tooltipTimer) clearTimeout(tooltipTimer);
+            const changeClass = stock.change > 0 ? 'up' : (stock.change < 0 ? 'down' : '');
+            const changeSign = stock.change > 0 ? '+' : '';
+            const brokenTag = stock.isBroken ? ' <span style="color:#94a3b8;">[断板]</span>' : '';
+
+            tooltip.innerHTML = `
+                <div class="tooltip-header">${stock.name}${brokenTag}</div>
+                <div class="tooltip-row">
+                    <span class="tooltip-label">股票代码</span>
+                    <span class="tooltip-value">${stock.code}</span>
+                </div>
+                <div class="tooltip-row">
+                    <span class="tooltip-label">所属行业</span>
+                    <span class="tooltip-value">${stock.industry_name || '-'}</span>
+                </div>
+                <div class="tooltip-row">
+                    <span class="tooltip-label">涨幅</span>
+                    <span class="tooltip-value ${changeClass}">${changeSign}${stock.change}%</span>
+                </div>
+                <div class="tooltip-row">
+                    <span class="tooltip-label">成交额</span>
+                    <span class="tooltip-value">${formatAmountSmart(stock.amount)}</span>
+                </div>
+                <div class="tooltip-row">
+                    <span class="tooltip-label">封板资金</span>
+                    <span class="tooltip-value">${formatAmountSmart(stock.fund)}</span>
+                </div>
+                <div class="tooltip-row">
+                    <span class="tooltip-label">涨停统计</span>
+                    <span class="tooltip-value">${stock.zttj || '-'}</span>
+                </div>
+            `;
+            tooltip.classList.add('show');
+            moveTooltip(event);
+        }
+
+        // 移动 tooltip
+        function moveTooltip(event) {
+            const padding = 12;
+            const tipW = tooltip.offsetWidth;
+            const tipH = tooltip.offsetHeight;
+            let x = event.clientX + padding;
+            let y = event.clientY + padding;
+            // 边界检测
+            if (x + tipW > window.innerWidth - 10) {
+                x = event.clientX - tipW - padding;
+            }
+            if (y + tipH > window.innerHeight - 10) {
+                y = event.clientY - tipH - padding;
+            }
+            if (x < 10) x = 10;
+            if (y < 10) y = 10;
+            tooltip.style.left = x + 'px';
+            tooltip.style.top = y + 'px';
+        }
+
+        // 隐藏 tooltip
+        function hideTooltip() {
+            tooltipTimer = setTimeout(() => {
+                tooltip.classList.remove('show');
+            }, 100);
+        }
 
         // 页面加载时自动获取数据
         document.addEventListener('DOMContentLoaded', async function() {
             let resp = await fetchLimitUpReport();
             renderTable(resp);
+            // 全局鼠标移动时更新 tooltip 位置
+            document.addEventListener('mousemove', function(e) {
+                if (tooltip.classList.contains('show')) {
+                    moveTooltip(e);
+                }
+            });
         });
 
         // 渲染表格
         function renderTable(data) {
             resultTbody.innerHTML = '';
             stockList = [];
-            let totalCount = 0;
 
-            if (data && data.length > 0) {
-                emptyResult.style.display = 'none';
+            const curData = data && data.cur_data ? data.cur_data : [];
+            const preData = data && data.pre_data ? data.pre_data : [];
 
-                // 遍历连板数量分组（二维数组）
-                data.forEach((group) => {
-                    if (group && group.length > 0) {
-                        const limitCount = group[0].count;
-                        totalCount += group.length;
-                        stockList = stockList.concat(group);
-
-                        // 为每个连板组创建一行
-                        const tr = document.createElement('tr');
-
-                        // 连板数量列
-                        const countTd = document.createElement('td');
-                        countTd.innerHTML = `<span class="table-colume-badge increase">${limitCount}连板</span>`;
-                        tr.appendChild(countTd);
-
-                        // 股票信息列（同一连板组的股票放在一起）
-                        const stockTd = document.createElement('td');
-                        let stockHtml = '';
-                        group.forEach((item, index) => {
-                            stockHtml += `
-                                <div class="limitup-stock-item">
-                                    <a href="https://xueqiu.com/S/${item.code}" target="_blank" class="limitup-stock-name">${item.name}</a>
-                                    <span class="limitup-industry-name">(${item.industry_name || '-'})</span>
-                                </div>
-                            `;
-                        });
-                        stockTd.innerHTML = stockHtml;
-                        tr.appendChild(stockTd);
-
-                        resultTbody.appendChild(tr);
-                    }
-                });
-
-                resultCount.textContent = totalCount;
-            } else {
+            if (curData.length === 0 && preData.length === 0) {
                 emptyResult.style.display = 'block';
                 resultCount.textContent = '0';
+                return;
             }
+
+            emptyResult.style.display = 'none';
+
+            // 1. 按 limit_up_count 对 cur_data 分组
+            const curGroupMap = {};
+            curData.forEach(stock => {
+                const key = stock.limit_up_count;
+                if (!curGroupMap[key]) {
+                    curGroupMap[key] = [];
+                }
+                curGroupMap[key].push(stock);
+            });
+
+            // 2. 计算断板股票：前一天连板 N，但今天没有继续涨停的股票
+            // 如果一只股票今天还在 cur_data 里，说明它没断板
+            const curCodeSet = new Set(curData.map(s => s.code));
+            const brokenBoardStocks = [];
+            preData.forEach(stock => {
+                if (!curCodeSet.has(stock.code)) {
+                    // 这只股票断板了
+                    brokenBoardStocks.push(stock);
+                }
+            });
+
+            // 3. 按 (前一天的 limit_up_count + 1) 对断板股票分组
+            // 即：前一天连板N，理论上今天应该是N+1连板（但实际断板了）
+            const brokenGroupMap = {};
+            brokenBoardStocks.forEach(stock => {
+                const virtualCount = stock.limit_up_count + 1;
+                if (!brokenGroupMap[virtualCount]) {
+                    brokenGroupMap[virtualCount] = [];
+                }
+                brokenGroupMap[virtualCount].push(stock);
+            });
+
+            // 4. 收集所有需要显示的连板数量，并排序
+            const allCounts = new Set([
+                ...Object.keys(curGroupMap).map(Number),
+                ...Object.keys(brokenGroupMap).map(Number)
+            ]);
+            const sortedCounts = Array.from(allCounts).sort((a, b) => b - a);
+
+            let totalCount = 0;
+            const stockMap = {};  // code -> stock 映射，方便事件绑定
+
+            sortedCounts.forEach(count => {
+                // 当日封板数据按封板资金从高到低排序
+                const curStocks = (curGroupMap[count] || []).slice().sort((a, b) => (b.fund || 0) - (a.fund || 0));
+                const brokenStocks = brokenGroupMap[count] || [];
+                totalCount += curStocks.length;
+
+                // 合并股票列表
+                const allStocks = [
+                    ...curStocks.map(s => ({ ...s, isBroken: false })),
+                    ...brokenStocks.map(s => ({ ...s, isBroken: true }))
+                ];
+                stockList = stockList.concat(allStocks);
+                allStocks.forEach(s => { stockMap[s.code] = s; });
+
+                if (allStocks.length === 0) return;
+
+                const tr = document.createElement('tr');
+
+                // 连板数量列
+                const countTd = document.createElement('td');
+                const brokenCountStr = brokenStocks.length > 0 ? `<span class="broken-badge">断${brokenStocks.length}</span>` : '';
+                countTd.innerHTML = `<span class="table-colume-badge increase">${count}连板</span> ${brokenCountStr}`;
+                tr.appendChild(countTd);
+
+                // 股票信息列
+                const stockTd = document.createElement('td');
+                let stockHtml = '';
+                allStocks.forEach((item, idx) => {
+                    const brokenClass = item.isBroken ? ' broken-stock-item' : '';
+                    const nameClass = item.isBroken ? 'broken-limitup-stock-name' : 'limitup-stock-name';
+                    const industryClass = item.isBroken ? 'broken-limitup-industry-name' : 'limitup-industry-name';
+                    const prefix = item.isBroken ? '<i class="fas fa-link-slash broken-icon"></i> ' : '';
+                    const stockKey = 'stock-' + count + '-' + idx + '-' + item.code;
+                    stockHtml += `
+                        <div class="limitup-stock-item${brokenClass}">
+                            ${prefix}<a href="https://xueqiu.com/S/${item.code}" target="_blank" class="${nameClass}" data-stock-key="${stockKey}">${item.name}</a>
+                            <span class="${industryClass}">(${item.industry_name || '-'})</span>
+                        </div>
+                    `;
+                });
+                stockTd.innerHTML = stockHtml;
+                tr.appendChild(stockTd);
+
+                resultTbody.appendChild(tr);
+            });
+
+            resultCount.textContent = totalCount;
+
+            // 给每个股票名称链接绑定 tooltip 事件（用 stockMap 查找，避免闭包变量问题）
+            resultTbody.querySelectorAll('a[data-stock-key]').forEach(link => {
+                const code = link.getAttribute('data-stock-key').split('-').pop();
+                const stockItem = stockMap[code];
+                if (!stockItem) return;
+                link.addEventListener('mouseenter', (e) => showTooltip(e, stockItem));
+                link.addEventListener('mousemove', (e) => moveTooltip(e));
+                link.addEventListener('mouseleave', hideTooltip);
+            });
         }
     </script>
 </body>

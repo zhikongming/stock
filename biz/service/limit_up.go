@@ -2,9 +2,9 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"math"
-	"sort"
 	"strings"
 	"time"
 
@@ -18,111 +18,71 @@ const (
 	GetLastNStockPriceNum  = 15
 )
 
-func GetLimitUpReport(ctx context.Context) ([][]*model.LimitUpReportItem, error) {
-	// 获取所有的股票信息
-	allStockList, err := dal.GetAllStockCode(ctx)
-	if err != nil {
-		return nil, err
+func getReportCurDateAndPreDate() (string, string) {
+	curTime := time.Now()
+	// 九点半之前的用昨天的数据.
+	if curTime.Hour() < 9 || (curTime.Hour() == 9 && curTime.Minute() < 30) {
+		curTime = curTime.AddDate(0, 0, -1)
 	}
-	// 获取所有的板块信息
-	allIndustryList, err := dal.GetAllStockIndustry(ctx)
-	if err != nil {
-		return nil, err
-	}
-	industryMap := make(map[string]string)
-	for _, industry := range allIndustryList {
-		industryMap[industry.Code] = industry.Name
-	}
-	allIndustryRelationList, err := dal.GetAllStockIndustryRelation(ctx)
-	if err != nil {
-		return nil, err
-	}
-	stockMap := make(map[string]string)
-	for _, industryRelation := range allIndustryRelationList {
-		stockMap[industryRelation.CompanyCode] = industryMap[industryRelation.IndustryCode]
-	}
-	// 获取所有概念的数据
-	conceptList, err := dal.GetConcepts(ctx)
-	conceptMap := make(map[string]string)
-	for _, concept := range conceptList {
-		for _, stock := range strings.Split(concept.Stocks, ",") {
-			conceptMap[stock] = concept.Name
+	if utils.IsWeekend(curTime) {
+		curTime = curTime.AddDate(0, 0, -1)
+		if utils.IsWeekend(curTime) {
+			curTime = curTime.AddDate(0, 0, -1)
 		}
 	}
+	preTime := curTime.AddDate(0, 0, -1)
+	if utils.IsWeekend(preTime) {
+		preTime = preTime.AddDate(0, 0, -1)
+		if utils.IsWeekend(preTime) {
+			preTime = preTime.AddDate(0, 0, -1)
+		}
+	}
+	return utils.FormatDate(curTime), utils.FormatDate(preTime)
+}
 
-	// 需要使用并发来计算, 以减少耗时
-	jobList := make([]func() (interface{}, error), 0)
-	for _, stockCode := range allStockList {
-		jobList = append(jobList, func(stockCode *dal.StockCode) func() (interface{}, error) {
-			return func() (interface{}, error) {
-				stockPriceList, err := dal.GetLastNStockPrice(ctx, stockCode.CompanyCode, "", GetLastNStockPriceNum)
-				if err != nil {
-					return nil, err
-				}
-				if len(stockPriceList) != GetLastNStockPriceNum {
-					return nil, nil
-				}
-				// 倒序开始处理
-				count := CalculateLimitUpCount(stockPriceList)
-				data := &model.LimitUpReportItem{
-					Code:         stockCode.CompanyCode,
-					Name:         stockCode.CompanyName,
-					Count:        count,
-					IndustryName: stockMap[stockCode.CompanyCode],
-					LastDate:     stockPriceList[0].Date,
-				}
-				if conceptName, ok := conceptMap[stockCode.CompanyCode]; ok {
-					data.IndustryName = fmt.Sprintf("%s,%s", data.IndustryName, conceptName)
-				}
-				return data, nil
-			}
-		}(stockCode))
+func transferLimitUpStock(cache *dal.Cache) []*model.LimitUpStock {
+	if cache == nil {
+		return nil
 	}
-	// 执行并发任务
-	dataList, err := utils.ConcurrentActuator(jobList, MaxVolumeReportJobNum)
+	var result []*model.EasyMoneyLimitUpStock
+	err := json.Unmarshal([]byte(cache.DataValue), &result)
+	if err != nil {
+		return nil
+	}
+	data := make([]*model.LimitUpStock, 0)
+	for _, item := range result {
+		data = append(data, &model.LimitUpStock{
+			Code:         utils.GetFullStockCodeOfNumber(item.C),
+			Name:         item.N,
+			Change:       utils.Float64KeepDecimal(item.Zdp, 2),
+			Amount:       item.Amount,
+			Fund:         item.Fund,
+			LimitUpCount: item.Lbc,
+			IndustryName: item.Hybk,
+			Zttj:         fmt.Sprintf("%d天%d板", item.Zttj.Days, item.Zttj.Ct),
+		})
+	}
+	return data
+}
+
+func GetLimitUpReport(ctx context.Context) (*model.LimitUpReport, error) {
+	// 获取最新两个交易日的数据
+	curDate, preDate := getReportCurDateAndPreDate()
+	// 获取两个交易日的封板数据
+	client := GetCozeCache()
+	curData, err := client.GetAndSetLimitUpReport(ctx, curDate)
 	if err != nil {
 		return nil, err
 	}
-	maxCount := 0
-	var ret []*model.LimitUpReportItem
-	for _, item := range dataList {
-		if item != nil {
-			d := item.(*model.LimitUpReportItem)
-			if d.Count > 0 {
-				ret = append(ret, d)
-				if d.Count > maxCount {
-					maxCount = d.Count
-				}
-			}
-		}
+	preData, err := client.GetAndSetLimitUpReport(ctx, preDate)
+	if err != nil {
+		return nil, err
 	}
-	// 过滤掉日期不正确的股票
-	var lastDate time.Time
-	for _, item := range ret {
-		if item.LastDate.After(lastDate) {
-			lastDate = item.LastDate
-		}
+	ret := &model.LimitUpReport{
+		CurData: transferLimitUpStock(curData),
+		PreData: transferLimitUpStock(preData),
 	}
-	var retNew []*model.LimitUpReportItem
-	for _, item := range ret {
-		if !item.LastDate.Before(lastDate) {
-			retNew = append(retNew, item)
-		}
-	}
-	// 构建返回数据
-	reportList := make([][]*model.LimitUpReportItem, 0, maxCount+1)
-	for i := 0; i <= maxCount; i++ {
-		reportList = append(reportList, []*model.LimitUpReportItem{})
-	}
-	for _, item := range retNew {
-		count := item.Count
-		reportList[count] = append(reportList[count], item)
-	}
-	// 对每个连板数量的数据排序
-	for _, group := range reportList {
-		sort.Sort(model.LimitUpReportItemSorter(group))
-	}
-	return reportList, nil
+	return ret, nil
 }
 
 func CalculateLimitUpCount(stockPriceList []*dal.StockPrice) int {
