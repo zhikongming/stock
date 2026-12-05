@@ -139,3 +139,7 @@ func (c *XueqiuClient) GetRemoteMarketRisk(ctx context.Context) ([]*model.Unusua
 func (c *XueqiuClient) GetRemoteUnusualPredict(ctx context.Context) ([]*model.UnusualPredict, error) {
 	return nil, fmt.Errorf("not implemented")
 }
+
+func (c *XueqiuClient) GetRemoteLimitUpStock(ctx context.Context, date string) ([]*model.EasyMoneyLimitUpStock, error) {
+	return nil, fmt.Errorf("not implemented")
+}

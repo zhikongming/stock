@@ -88,7 +88,11 @@ func Before(date1 string, date2 string) bool {
 }
 
 func IsNowWeekend() bool {
-	weekday := time.Now().Weekday()
+	return IsWeekend(time.Now())
+}
+
+func IsWeekend(t time.Time) bool {
+	weekday := t.Weekday()
 	return weekday == time.Saturday || weekday == time.Sunday
 }
 

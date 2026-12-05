@@ -17,6 +17,7 @@ const (
 	CacheTypeBusinessAnalysis  CacheType = 3
 	CacheTypeMultiVolumePrice  CacheType = 4
 	CacheTypeShareholderReport CacheType = 5
+	CacheTypeLimitUpReport     CacheType = 6
 
 	CacheKeyScoreResult      KeyType = "score_result"
 	CacheKeyMultiVolumePrice KeyType = "multi_volume_price"

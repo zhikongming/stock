@@ -386,3 +386,42 @@ func (c *CozeCache) GetAndSetShareholderReport(ctx context.Context, code string,
 	}
 	return cache, nil
 }
+
+func (c *CozeCache) GetAndSetLimitUpReport(ctx context.Context, date string) (*dal.Cache, error) {
+	cache, err := dal.GetCacheByTypeDate(ctx, "", dal.CacheTypeLimitUpReport, date)
+	if err != nil {
+		return nil, err
+	}
+	if cache != nil {
+		return cache, nil
+	}
+
+	// 调用远端接口, 从接口中获取数据
+	client := NewEastMoneyClient()
+	resp, err := client.GetRemoteLimitUpStock(ctx, utils.FormatDate2(utils.ParseDate(date)))
+	if err != nil {
+		return nil, err
+	}
+	// 缓存数据
+	respByte, _ := json.Marshal(resp)
+	cache = &dal.Cache{
+		DataKey:   "",
+		DataType:  int8(dal.CacheTypeLimitUpReport),
+		Date:      date,
+		DataValue: string(respByte),
+	}
+	// 如果是盘中数据, 则不缓存直接返回.
+	curTime := time.Now()
+	curTimeStr := utils.FormatDate(curTime)
+	if curTimeStr == date {
+		if (curTime.Hour() == 9 && curTime.Minute() >= 30) || (curTime.Hour() >= 10 && curTime.Hour() <= 15) {
+			return cache, nil
+		}
+	}
+
+	err = dal.CreateCache(ctx, cache)
+	if err != nil {
+		return nil, err
+	}
+	return cache, nil
+}

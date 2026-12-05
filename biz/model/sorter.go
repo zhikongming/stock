@@ -16,20 +16,6 @@ func (s VolumeReportItemSorter) Less(i, j int) bool {
 	return s[i].Diff > s[j].Diff
 }
 
-type LimitUpReportItemSorter []*LimitUpReportItem
-
-func (s LimitUpReportItemSorter) Len() int {
-	return len(s)
-}
-
-func (s LimitUpReportItemSorter) Swap(i, j int) {
-	s[i], s[j] = s[j], s[i]
-}
-
-func (s LimitUpReportItemSorter) Less(i, j int) bool {
-	return s[i].IndustryName < s[j].IndustryName
-}
-
 type ConceptRespNameSorter []*ConceptResp
 
 func (s ConceptRespNameSorter) Len() int {
