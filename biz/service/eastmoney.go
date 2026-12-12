@@ -20,14 +20,18 @@ const (
 	EastMoneyDomain5 = "https://dycalchis.eastmoney.com"
 	EastMoneyDomain6 = "https://push2ex.eastmoney.com"
 
-	EastMoneyBasicPath          = "/securities/api/data/v1/get"
-	EastMoneyStockRelationPath  = "/api/qt/stock/get"
-	EastMoneyStockDailyPath     = "/api/qt/stock/kline/get"
-	EastMoneyIndustryPath       = "/api/qt/clist/get"
-	EastMoneyFundFlowPath       = "/api/qt/stock/fflow/daykline/get"
-	EastMoneyMarketRiskPath     = "/emcfg/stock_monitor.json"
-	EastMoneyUnusualPredictPath = "/price-anomaly/list"
-	EastMoneyLimitUpStockPath   = "/getTopicZTPool"
+	EastMoneyBasicPath                 = "/securities/api/data/v1/get"
+	EastMoneyStockRelationPath         = "/api/qt/stock/get"
+	EastMoneyStockDailyPath            = "/api/qt/stock/kline/get"
+	EastMoneyIndustryPath              = "/api/qt/clist/get"
+	EastMoneyFundFlowPath              = "/api/qt/stock/fflow/daykline/get"
+	EastMoneyMarketRiskPath            = "/emcfg/stock_monitor.json"
+	EastMoneyUnusualPredictPath        = "/price-anomaly/list"
+	EastMoneyLimitUpStockPath          = "/getTopicZTPool"
+	EastMoneyYesterdayLimitUpStockPath = "/getYesterdayZTPool"
+	EastMoneyDownStockPath             = "/getTopicDTPool"
+	EastMoneyZhabanStockPath           = "/getTopicZBPool"
+	EastMoneyUpDownBasicDataPath       = "/securities/api/data/get"
 
 	KLineTypeDay   = "101"
 	KLineType30Min = "30"
@@ -635,14 +639,14 @@ func (c *EastMoneyClient) GetRemoteUnusualPredict(ctx context.Context) ([]*model
 	return data, nil
 }
 
-func (c *EastMoneyClient) GetRemoteLimitUpStock(ctx context.Context, date string) ([]*model.EasyMoneyLimitUpStock, error) {
-	path := fmt.Sprintf("%s%s", EastMoneyDomain6, EastMoneyLimitUpStockPath)
+func (c *EastMoneyClient) GetRemoteCommonStock(ctx context.Context, date string, p string, s string) ([]*model.EasyMoneyLimitUpStock, error) {
+	path := fmt.Sprintf("%s%s", EastMoneyDomain6, p)
 	pageSize := 500
 	params := map[string]string{
 		"ut":       "7eea3edcaed734bea9cbfc24409ed989",
 		"dpt":      "wz.ztzt",
 		"pagesize": fmt.Sprintf("%d", pageSize),
-		"sort":     "fbt:asc",
+		"sort":     s,
 		"date":     date,
 	}
 	pageIndex := 0
@@ -667,6 +671,48 @@ func (c *EastMoneyClient) GetRemoteLimitUpStock(ctx context.Context, date string
 			break
 		}
 		pageIndex++
+	}
+	return data, nil
+}
+
+func (c *EastMoneyClient) GetRemoteLimitUpStock(ctx context.Context, date string) ([]*model.EasyMoneyLimitUpStock, error) {
+	return c.GetRemoteCommonStock(ctx, date, EastMoneyLimitUpStockPath, "fbt:asc")
+}
+
+func (c *EastMoneyClient) GetRemoteYesterdayLimitUpStock(ctx context.Context, date string) ([]*model.EasyMoneyLimitUpStock, error) {
+	return c.GetRemoteCommonStock(ctx, date, EastMoneyYesterdayLimitUpStockPath, "zs:desc")
+}
+
+func (c *EastMoneyClient) GetRemoteDownStock(ctx context.Context, date string) ([]*model.EasyMoneyLimitUpStock, error) {
+	return c.GetRemoteCommonStock(ctx, date, EastMoneyDownStockPath, "fund:asc")
+}
+
+func (c *EastMoneyClient) GetRemoteZhabanStock(ctx context.Context, date string) ([]*model.EasyMoneyLimitUpStock, error) {
+	return c.GetRemoteCommonStock(ctx, date, EastMoneyZhabanStockPath, "fbt:asc")
+}
+
+func (c *EastMoneyClient) GetRemoteUpDownBasicData(ctx context.Context) (*model.UpDownBasicData, error) {
+	path := fmt.Sprintf("%s%s", EastMoneyDomain, EastMoneyUpDownBasicDataPath)
+	params := map[string]string{
+		"type": "RPTAAA_DMSK_TS_CHANGESTATISTICS",
+	}
+	resp, err := DoGet(ctx, path, params, nil)
+	if err != nil {
+		return nil, err
+	}
+	var ret model.EMGetUpDownBasicDataResp
+	err = json.Unmarshal(resp, &ret)
+	if err != nil {
+		log.Printf("json unmarshal failed: %v", err)
+		return nil, err
+	}
+	data := &model.UpDownBasicData{}
+	if len(ret.Result.Data) > 0 {
+		d := ret.Result.Data[0]
+		data.ZdfbDataUp = d.IND1
+		data.ZdfbDataDown = d.IND2
+		data.ZdtDataUp = d.IND3
+		data.ZdtDataDown = d.IND5
 	}
 	return data, nil
 }

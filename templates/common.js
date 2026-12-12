@@ -27,6 +27,9 @@ const queryLimitUpReportUrl = "/analyze/limitup/report"
 const queryUpTrendReportUrl = "/analyze/up_trend/report"
 const queryUnusualStockUrl = "/unusual/stock"
 const queryUnusualPredictUrl = "/unusual/predict"
+const getHotTopicUrl = "/market/hot_topic"
+const updateHotTopicUrl = "/market/hot_topic"  // POST 更新
+const getMarketDataUrl = "/market/data"
 
 // 概念管理API
 const getConceptsUrl = "/concept/list"
@@ -732,6 +735,42 @@ async function fetchUnusualStock() {
     return response.json();
 }
 
+// 获取市场概况数据
+async function fetchMarketData() {
+    const response = await fetch(domain + getMarketDataUrl, {
+        method: 'GET',
+        headers: { 'Content-Type': 'application/json' }
+    });
+    return response.json();
+}
+
+// 获取热点题材和个股
+async function fetchHotTopic(date = '') {
+    const url = domain + getHotTopicUrl;
+    const baseUrl = new URL(url);
+    if (date) {
+        baseUrl.searchParams.append('date', date);
+    }
+    const response = await fetch(baseUrl, {
+        method: 'GET',
+        headers: {
+            'Content-Type': 'application/json'
+        }
+    });
+    return response.json();
+}
+
+// 更新热点题材数据（POST）— 全量覆盖指定日期
+async function updateHotTopic(reqBody) {
+    const url = domain + updateHotTopicUrl;
+    const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(reqBody)
+    });
+    return response.json();
+}
+
 function getLoanRateTitle(name) {
     return name + "-贷款收益率";
 }
@@ -842,9 +881,9 @@ function formatMoney(value) {
 
 function formatMoney2(value) {
     if (value[0] === '-') {
-        return `<span class="negative">${value}</span>`;
+        return `<span class="positive">${value}</span>`;
     }
-    return `<span class="positive">+${value}</span>`;
+    return `<span class="negative">+${value}</span>`;
 }
 
 // 格式化涨跌幅
@@ -877,3 +916,11 @@ function getSegmentColor(index) {
 function jumpToXueqiu(code) {
     window.open(getXueqiuStockUrl(code), '_blank');
 }
+
+function getTodayDate() {
+    const d = new Date();
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }

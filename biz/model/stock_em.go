@@ -133,3 +133,27 @@ type EMMarketRisk struct {
 	ValidateEndDate   string `json:"VALIDATEENDDATE"`
 	StockCode         string `json:"STKCODE"`
 }
+
+type EMGetUpDownBasicDataResp struct {
+	Result *EMUpDownBasicData `json:"result"`
+}
+
+type EMUpDownBasicData struct {
+	Data []*EMUpDownBasicDataItem `json:"data"`
+}
+
+type EMUpDownBasicDataItem struct {
+	IND1   int `json:"IND1"`
+	IND2   int `json:"IND2"`
+	IND3   int `json:"IND3"`
+	IND4   int `json:"IND4"`
+	IND5   int `json:"IND5"`
+	IND6   int `json:"IND6"`
+	INDEX2 int `json:"INDEX2"`
+	INDEX3 int `json:"INDEX3"`
+	INDEX4 int `json:"INDEX4"`
+	INDEX5 int `json:"INDEX5"`
+	INDEX6 int `json:"INDEX6"`
+	INDEX7 int `json:"INDEX7"`
+	INDEX8 int `json:"INDEX8"`
+}

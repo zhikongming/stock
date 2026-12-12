@@ -87,3 +87,11 @@ CREATE TABLE `unusual_predict` (
   PRIMARY KEY (`id`),
   KEY `idx_date` (`date`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='严重异动预测';
+
+CREATE TABLE `hot_topic` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT COMMENT 'id',
+  `date` DATE NOT NULL COMMENT '热点日期',
+  `topics` text DEFAULT NULL COMMENT '热点题材列表',
+  PRIMARY KEY (`id`),
+  KEY `idx_date` (`date`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='热点题材数据';
