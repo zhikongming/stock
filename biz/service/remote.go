@@ -28,4 +28,9 @@ type RemoteClient interface {
 	GetRemoteUnusualPredict(ctx context.Context) ([]*model.UnusualPredict, error)
 
 	GetRemoteLimitUpStock(ctx context.Context, date string) ([]*model.EasyMoneyLimitUpStock, error)
+	GetRemoteYesterdayLimitUpStock(ctx context.Context, date string) ([]*model.EasyMoneyLimitUpStock, error)
+	GetRemoteDownStock(ctx context.Context, date string) ([]*model.EasyMoneyLimitUpStock, error)
+	GetRemoteZhabanStock(ctx context.Context, date string) ([]*model.EasyMoneyLimitUpStock, error)
+
+	GetRemoteUpDownBasicData(ctx context.Context) (*model.UpDownBasicData, error)
 }

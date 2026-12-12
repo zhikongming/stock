@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>盘前复盘 - 股票分析系统</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/normalize/8.0.1/normalize.min.css">
+    <link rel="stylesheet" href="./common.css">
+</head>
+<body>
+    <div class="header">
+        <h1><i class="fas fa-sun"></i> 盘前复盘</h1>
+        <p>每日开盘前的市场准备与预判,助力把握投资方向</p>
+    </div>
+
+    <div class="container">
+        <div class="content">
+            <!-- 待观察板块和个股 -->
+            <h2><i class="fas fa-eye"></i> 待观察板块和个股 <span id="hot-topic-date" style="font-size:0.9rem;color:#64748b;font-weight:normal;"></span></h2>
+            <div class="form-container" id="hot-topic-container">
+                <div class="empty-state">
+                    <i class="fas fa-spinner fa-spin"></i>
+                    <h3>加载中...</h3>
+                    <p>正在获取热点题材数据</p>
+                </div>
+            </div>
+
+            <!-- AI复盘数据 -->
+            <h2><i class="fas fa-robot"></i> AI复盘数据</h2>
+            <div class="form-container">
+                <div class="empty-state">
+                    <i class="fas fa-brain"></i>
+                    <h3>请根据Workbuddy的盘前消息和数据,进行线下复盘</h3>
+                </div>
+            </div>
+
+            <!-- 四大证券报 -->
+            <h2><i class="fas fa-newspaper"></i> 盘前消息</h2>
+            <div class="link-grid">
+                <a href="https://stock.10jqka.com.cn/bktt_list/" target="_blank" class="link-card">
+                    <div class="link-icon blue">
+                        <i class="fas fa-globe"></i>
+                    </div>
+                    <div class="link-info">
+                        <h3>四大证券报</h3>
+                        <p>四大证券报纸头版内容精华摘要</p>
+                    </div>
+                    <div class="link-arrow">
+                        <i class="fas fa-external-link-alt"></i>
+                    </div>
+                </a>
+            </div>
+
+            <!-- 资源数据链接 -->
+            <h2><i class="fas fa-chart-area"></i> 资源数据链接</h2>
+            <div class="link-grid">
+                <a href="https://quote.eastmoney.com/q/122.XAU.html" target="_blank" class="link-card">
+                    <div class="link-icon orange">
+                        <i class="fas fa-coins"></i>
+                    </div>
+                    <div class="link-info">
+                        <h3>现货黄金价格</h3>
+                        <p>国际黄金现货及期货实时行情</p>
+                    </div>
+                    <div class="link-arrow">
+                        <i class="fas fa-external-link-alt"></i>
+                    </div>
+                </a>
+
+                <a href="https://quote.eastmoney.com/globalfuture/B00Y.html" target="_blank" class="link-card">
+                    <div class="link-icon blue">
+                        <i class="fas fa-droplet"></i>
+                    </div>
+                    <div class="link-info">
+                        <h3>布伦特原油</h3>
+                        <p>国际油价实时走势</p>
+                    </div>
+                    <div class="link-arrow">
+                        <i class="fas fa-external-link-alt"></i>
+                    </div>
+                </a>
+
+                <a href="https://quote.eastmoney.com/stock/171.US10Y.html" target="_blank" class="link-card">
+                    <div class="link-icon green">
+                        <i class="fas fa-percentage"></i>
+                    </div>
+                    <div class="link-info">
+                        <h3>美国十年期国债</h3>
+                        <p>美债收益率追踪,全球资产定价之锚</p>
+                    </div>
+                    <div class="link-arrow">
+                        <i class="fas fa-external-link-alt"></i>
+                    </div>
+                </a>
+            </div>
+        </div>
+    </div>
+    
+    <div class="footer">
+        <p>股票分析系统 &copy; 2025 | 仅供学习参考</p>
+    </div>
+
+    <script src="./common.js"></script>
+    <script>
+        async function loadHotTopic() {
+            const container = document.getElementById('hot-topic-container');
+            const dateLabel = document.getElementById('hot-topic-date');
+
+            try {
+                const resp = await fetchHotTopic();
+                const data = resp.data;
+
+                if (!data || !data.topics || data.topics.length === 0) {
+                    container.innerHTML = `
+                        <div class="empty-state">
+                            <i class="fas fa-list-check"></i>
+                            <h3>暂无待观察数据</h3>
+                            <p>盘前系统将根据市场热点和技术面信号,自动推送值得关注的板块和个股</p>
+                        </div>`;
+                    return;
+                }
+
+                // 显示数据日期
+                if (data.date) {
+                    dateLabel.textContent = `（${data.date}）`;
+                }
+
+                // 渲染热点题材列表
+                let html = '<div class="link-grid">';
+                data.topics.forEach((topic, idx) => {
+                    const colorClass = ['blue', 'green', 'orange', 'purple'][idx % 4];
+                    let stocksHtml = '';
+                    if (topic.stocks && topic.stocks.length > 0) {
+                        stocksHtml = topic.stocks.map(s => {
+                            const pct = s.percent != null ? formatMoney2(s.percent >= 0 ? '+' + s.percent.toFixed(2) : s.percent.toFixed(2)) : '';
+                            return `<span class="stock-tag" style="cursor:pointer" onclick="jumpToXueqiu('${s.code}')">${s.name} <small style="font-size:0.75rem;">${pct}</small></span>`;
+                        }).join('');
+                    }
+                    html += `
+                        <div class="link-card" style="cursor:default;">
+                            <div class="link-icon ${colorClass}">
+                                <i class="fas fa-fire"></i>
+                            </div>
+                            <div class="link-info" style="flex:1;min-width:0;">
+                                <h3>${topic.name}</h3>
+                                <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;">${stocksHtml || '<span style="color:#94a3b8;font-size:0.85rem;">暂无个股</span>'}</div>
+                            </div>
+                        </div>`;
+                });
+                html += '</div>';
+                container.innerHTML = html;
+            } catch (err) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <i class="fas fa-exclamation-triangle"></i>
+                        <h3>加载失败</h3>
+                        <p>获取热点数据异常: ${err.message || err}</p>
+                    </div>`;
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', loadHotTopic);
+    </script>
+</body>
+</html>

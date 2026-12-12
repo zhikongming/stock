@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>盘后复盘 - 股票分析系统</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/normalize/8.0.1/normalize.min.css">
+    <link rel="stylesheet" href="./common.css">
+    <script src="./common.js"></script>
+    <style>
+        .topic-card {
+            background: #fff;
+            border-radius: 12px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+            padding: 18px 22px;
+            margin-bottom: 14px;
+            border-left: 4px solid #3b82f6;
+        }
+        .topic-header {
+            display: flex; align-items: center; justify-content: space-between;
+            margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px dashed #e2e8f0;
+        }
+        .topic-name-input {
+            font-size: 1rem; font-weight: 600; color: #1e293b;
+            border: 1px solid transparent; background: transparent;
+            padding: 4px 8px; border-radius: 6px; width: 200px;
+        }
+        .topic-name-input:hover { border-color: #e2e8f0; }
+        .topic-name-input:focus {
+            border-color: #3b82f6; background: #fff; outline: none;
+            box-shadow: 0 0 0 3px rgba(59,130,246,0.15);
+        }
+        .btn {
+            padding: 5px 12px; border-radius: 6px; border: none; cursor: pointer;
+            font-size: 0.82rem; font-weight: 500; transition: all .15s;
+            display: inline-flex; align-items: center; gap: 4px;
+        }
+        .btn-sm { padding: 3px 8px; font-size: 0.75rem; }
+        .btn-del { background: #fee2e2; color: #b91c1c; }
+        .btn-del:hover { background: #fecaca; }
+        .btn-add { background: #dbeafe; color: #1d4ed8; }
+        .btn-add:hover { background: #bfdbfe; }
+        .btn-save {
+            background: #2563eb; color: #fff; padding: 10px 24px;
+            font-size: 0.95rem; box-shadow: 0 2px 8px rgba(37,99,235,0.3);
+        }
+        .btn-save:hover { background: #1d4ed8; transform: translateY(-1px); }
+        .btn-save:disabled { background: #94a3b8; cursor: not-allowed; transform: none; }
+
+        .stock-row {
+            display: flex; align-items: center; gap: 8px; margin-bottom: 6px;
+        }
+        .stock-input {
+            padding: 6px 10px; border: 1px solid #e2e8f0; border-radius: 6px;
+            font-size: 0.85rem; outline: none; transition: border-color .15s;
+        }
+        .stock-input:focus { border-color: #3b82f6; }
+        .stock-input.code { width: 140px; font-family: 'SF Mono', Consolas, monospace; }
+        .stock-input.name { flex: 1; min-width: 100px; }
+
+        .add-topic-row {
+            display: flex; gap: 10px; padding: 14px 18px; margin-bottom: 14px;
+            background: #f8fafc; border-radius: 12px; border: 2px dashed #cbd5e1;
+        }
+        .add-topic-row input {
+            flex: 1; padding: 8px 12px; border: 1px solid #e2e8f0; border-radius: 6px;
+            font-size: 0.9rem; outline: none;
+        }
+        .add-topic-row input:focus { border-color: #3b82f6; }
+
+        .action-bar {
+            position: sticky; bottom: 0; z-index: 10;
+            background: #fff; padding: 14px 24px; border-radius: 12px;
+            box-shadow: 0 -4px 20px rgba(0,0,0,0.08);
+            display: flex; justify-content: space-between; align-items: center;
+            margin-top: 20px;
+        }
+        .toast {
+            position: fixed; top: 20px; right: 20px; z-index: 100;
+            padding: 12px 20px; border-radius: 8px; color: #fff;
+            font-size: 0.9rem; animation: slideIn .3s;
+        }
+        .toast.success { background: #16a34a; }
+        .toast.error { background: #dc2626; }
+        @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } }
+
+        .section-title {
+            font-size: 1.1rem; font-weight: 600; color: #1e293b;
+            margin-bottom: 14px; padding-bottom: 8px;
+            border-bottom: 2px solid #3b82f6; display: inline-block;
+        }
+        .section-title i { margin-right: 6px; color: #3b82f6; }
+
+        .ai-section {
+            background: linear-gradient(135deg, #faf5ff 0%, #fdf4ff 100%);
+            border-radius: 12px; padding: 24px; text-align: center;
+            border: 1px solid #e9d5ff; margin-top: 24px;
+        }
+        .ai-section i { font-size: 2.5rem; color: #a855f7; margin-bottom: 12px; }
+        .ai-section h3 { color: #6b21a8; margin: 8px 0; }
+        .ai-section p { color: #7e22ce; font-size: 0.85rem; }
+
+        .empty-topic-state {
+            text-align: center; padding: 40px 20px;
+            color: #94a3b8; background: #f8fafc; border-radius: 12px;
+            border: 2px dashed #e2e8f0;
+        }
+        .empty-topic-state i { font-size: 2rem; margin-bottom: 8px; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1><i class="fas fa-moon"></i> 盘后复盘</h1>
+        <p>整理热点题材 · AI 复盘分析 · 完善次日计划</p>
+    </div>
+
+    <div class="container">
+        <div id="main-content">
+            <div class="empty-state">
+                <i class="fas fa-spinner fa-spin"></i>
+                <h3>加载中...</h3>
+            </div>
+        </div>
+    </div>
+    
+    <div class="footer">
+        <p>股票分析系统 &copy; 2025 | 仅供学习参考</p>
+    </div>
+
+    <script>
+        // ====== 工具：获取今日日期 YYYY-MM-DD ======
+        function getTodayStr() {
+            const d = new Date();
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${y}-${m}-${day}`;
+        }
+
+        // ====== Toast 提示 ======
+        function showToast(msg, type = 'success') {
+            const el = document.createElement('div');
+            el.className = `toast ${type}`;
+            el.textContent = msg;
+            document.body.appendChild(el);
+            setTimeout(() => el.remove(), 2500);
+        }
+
+        // ====== 数据状态 ======
+        let state = { topics: [], date: getTodayStr() };
+
+        // ====== 渲染整个编辑器 ======
+        function renderEditor() {
+            const c = document.getElementById('main-content');
+            let html = '';
+
+            html += `<div class="section-title"><i class="fas fa-fire"></i> 热点题材管理 <span style="font-size:0.8rem;color:#64748b;font-weight:normal;">（${state.date}）</span></div>`;
+
+            // 新增题材行
+            html += `<div class="add-topic-row">
+                <input type="text" id="new-topic-input" placeholder="输入新题材名称，例如：人工智能、新能源、机器人...">
+                <button class="btn btn-add" onclick="addTopic()"><i class="fas fa-plus"></i> 新增题材</button>
+            </div>`;
+
+            if (state.topics.length === 0) {
+                html += `<div class="empty-topic-state">
+                    <i class="fas fa-inbox"></i>
+                    <div>暂无题材，点击上方输入框添加第一个吧！</div>
+                </div>`;
+            } else {
+                state.topics.forEach((topic, tIdx) => {
+                    html += `<div class="topic-card" style="border-left-color:${topicColors(tIdx)};">
+                        <div class="topic-header">
+                            <input type="text" class="topic-name-input" value="${topic.name}"
+                                   onchange="updateTopicName(${tIdx}, this.value)">
+                            <button class="btn btn-del btn-sm" onclick="deleteTopic(${tIdx})">
+                                <i class="fas fa-trash"></i> 删除题材
+                            </button>
+                        </div>`;
+                    if (!topic.stocks || topic.stocks.length === 0) {
+                        html += `<div style="color:#94a3b8;font-size:0.85rem;padding:10px 0;">暂无个股，请在下方添加</div>`;
+                    } else {
+                        topic.stocks.forEach((s, sIdx) => {
+                            html += `<div class="stock-row stock-edit-row">
+                                <input type="text" class="stock-input code" placeholder="股票代码" value="${s.code}"
+                                       onchange="updateStockCode(${tIdx}, ${sIdx}, this.value)">
+                                <input type="text" class="stock-input name" placeholder="股票名称" value="${s.name || ''}"
+                                       onchange="updateStockName(${tIdx}, ${sIdx}, this.value)">
+                                <button class="btn btn-del btn-sm" onclick="deleteStock(${tIdx}, ${sIdx})">
+                                    <i class="fas fa-times"></i>
+                                </button>
+                            </div>`;
+                        });
+                    }
+                    html += `<div class="stock-row stock-edit-row" style="margin-top:8px;">
+                        <input type="text" class="stock-input code" id="new-code-${tIdx}" placeholder="股票代码 如 688256">
+                        <input type="text" class="stock-input name" id="new-name-${tIdx}" placeholder="股票名称 如 寒武纪"">
+                        <button class="btn btn-add btn-sm" onclick="addStock(${tIdx})">
+                            <i class="fas fa-plus"></i> 添加
+                        </button>
+                    </div>`;
+                    html += `</div>`;
+                });
+            }
+
+            // 底部操作栏
+            html += `<div class="action-bar">
+                <div style="color:#64748b;font-size:0.85rem;">
+                    <i class="fas fa-info-circle"></i> 
+                    数据将于 <strong>${state.date}</strong> 全量覆盖保存
+                </div>
+                <button class="btn btn-save" id="save-btn" onclick="saveData()">
+                    <i class="fas fa-save"></i> 保存到服务器
+                </button>
+            </div>`;
+
+            // AI 复盘区块
+            html += `<div class="section-title" style="margin-top:28px;"><i class="fas fa-brain"></i> AI 复盘</div>`;
+            html += `<div class="ai-section">
+                <i class="fas fa-robot"></i>
+                <h3>AI 智能复盘（待接入）</h3>
+                <p>AI 将自动为您生成今日市场深度复盘，包括资金流向、情绪指标、板块动向和策略建议</p>
+            </div>`;
+
+            c.innerHTML = html;
+        }
+
+        function topicColors(i) {
+            const colors = ['#3b82f6', '#ef4444', '#f59e0b', '#10b981', '#8b5cf6', '#ec4899', '#06b6d4'];
+            return colors[i % colors.length];
+        }
+
+        // ====== CRUD 操作 ======
+        window.addTopic = function() {
+            const input = document.getElementById('new-topic-input');
+            const name = input.value.trim();
+            if (!name) { showToast('请输入题材名称', 'error'); return; }
+            if (state.topics.some(t => t.name === name)) {
+                showToast('该题材已存在', 'error'); return;
+            }
+            state.topics.push({ name: name, stocks: [] });
+            renderEditor();
+        };
+
+        window.deleteTopic = function(tIdx) {
+            if (!confirm('确定删除该题材及其下所有个股？')) return;
+            state.topics.splice(tIdx, 1);
+            renderEditor();
+        };
+
+        window.updateTopicName = function(tIdx, val) {
+            state.topics[tIdx].name = val.trim();
+        };
+
+        window.addStock = function(tIdx) {
+            const code = document.getElementById(`new-code-${tIdx}`).value.trim();
+            const name = document.getElementById(`new-name-${tIdx}`).value.trim();
+            if (!code || !name) { showToast('请输入股票代码和名称', 'error'); return; }
+            if (!state.topics[tIdx].stocks) state.topics[tIdx].stocks = [];
+            if (state.topics[tIdx].stocks.some(s => s.code === code)) {
+                showToast('该股票已在此题材中', 'error'); return;
+            }
+            state.topics[tIdx].stocks.push({ code, name });
+            renderEditor();
+        };
+
+        window.deleteStock = function(tIdx, sIdx) {
+            if (!confirm('确定删除该个股？')) return;
+            state.topics[tIdx].stocks.splice(sIdx, 1);
+            renderEditor();
+        };
+
+        window.updateStockCode = function(tIdx, sIdx, val) {
+            state.topics[tIdx].stocks[sIdx].code = val.trim();
+        };
+
+        window.updateStockName = function(tIdx, sIdx, val) {
+            state.topics[tIdx].stocks[sIdx].name = val.trim();
+        };
+
+        // ====== 保存到服务器 ======
+        // 保存前：从 DOM 同步最新值到 state
+        // ⚠️ 关键：直接从 DOM 重建 stocks 数组，彻底避免 DOM/state 索引错位问题
+        function syncDomToState() {
+            const cards = document.querySelectorAll('.topic-card');
+            cards.forEach((card, tIdx) => {
+                if (!state.topics[tIdx]) return;
+                // 同步题材名
+                const nameInput = card.querySelector('.topic-name-input');
+                if (nameInput) {
+                    state.topics[tIdx].name = nameInput.value.trim();
+                }
+                // 从 DOM 完整重建 stocks 数组（不依赖任何 index 对应）
+                const newStocks = [];
+                const editRows = card.querySelectorAll('.stock-edit-row');
+                editRows.forEach((row) => {
+                    const inputs = row.querySelectorAll('.stock-input');
+                    const code = inputs[0] ? inputs[0].value.trim() : '';
+                    const name = inputs[1] ? inputs[1].value.trim() : '';
+                    if (code) {
+                        newStocks.push({ code, name });
+                    }
+                });
+                state.topics[tIdx].stocks = newStocks;
+            });
+        }
+        window.saveData = async function() {
+            const btn = document.getElementById('save-btn');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 保存中...';
+
+            // 数据校验
+            // 先 sync DOM
+            syncDomToState();
+
+            // 再 clean（放宽条件 + 加调试日志）
+            const cleanedTopics = state.topics
+                .map(t => ({
+                    name: (t.name || '').trim(),
+                    stocks: (t.stocks || [])
+                        .filter(s => s.code && s.code.trim())
+                        .map(s => ({ code: s.code.trim(), name: (s.name || '').trim() }))
+                }))
+                .filter(t => t.name);
+
+            try {
+                const resp = await updateHotTopic({
+                    date: getTodayDate(),
+                    topics: cleanedTopics
+                });
+                if (resp && (resp.code === 200 || resp.message === 'success' || resp.data)) {
+                    showToast('✅ 保存成功！');
+                } else {
+                    showToast('❌ 保存失败：' + (resp.message || '未知错误'), 'error');
+                }
+            } catch (err) {
+                showToast('❌ 网络错误：' + err.message, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-save"></i> 保存到服务器';
+            }
+        };
+
+        // ====== 初始化加载 ======
+        async function init() {
+            try {
+                const resp = await fetchHotTopic();
+                // 兼容 handler 包装的 {"data": ...} 或直接返回
+                const payload = resp && resp.data ? resp.data : resp;
+                if (payload && payload.topics && payload.topics.length > 0) {
+                    // ⚠️ 深拷贝 stocks，避免引用冲突
+                    state.topics = payload.topics.map(t => ({
+                        name: t.name,
+                        stocks: (t.stocks || []).map(s => ({ code: s.code, name: s.name || '' }))
+                    }));
+                    state.date = payload.date || state.date;
+                }
+            } catch (err) {
+                console.warn('加载失败，使用空数据', err);
+            }
+            renderEditor();
+        }
+
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>

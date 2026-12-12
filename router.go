@@ -101,6 +101,11 @@ func customizedRegister(r *server.Hertz) {
 	r.POST("/event/update", handler.UpdateEvent)
 	r.DELETE("/event/delete", handler.DeleteEvent)
 	r.GET("/event/timeline", handler.GetEventTimeline)
+
+	// 复盘数据API
+	r.POST("/market/hot_topic", handler.UpdateHotTopic)
+	r.GET("/market/hot_topic", handler.GetHotTopic)
+	r.GET("/market/data", handler.GetMarketData)
 }
 
 func registerPlatform(r *server.Hertz) {

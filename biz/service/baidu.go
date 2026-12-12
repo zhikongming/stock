@@ -335,3 +335,19 @@ func (c *BaiduClient) GetRemoteUnusualPredict(ctx context.Context) ([]*model.Unu
 func (c *BaiduClient) GetRemoteLimitUpStock(ctx context.Context, date string) ([]*model.EasyMoneyLimitUpStock, error) {
 	return nil, fmt.Errorf("not implemented")
 }
+
+func (c *BaiduClient) GetRemoteUpDownBasicData(ctx context.Context) (*model.UpDownBasicData, error) {
+	return nil, fmt.Errorf("not implemented")
+}
+
+func (c *BaiduClient) GetRemoteYesterdayLimitUpStock(ctx context.Context, date string) ([]*model.EasyMoneyLimitUpStock, error) {
+	return nil, fmt.Errorf("not implemented")
+}
+
+func (c *BaiduClient) GetRemoteDownStock(ctx context.Context, date string) ([]*model.EasyMoneyLimitUpStock, error) {
+	return nil, fmt.Errorf("not implemented")
+}
+
+func (c *BaiduClient) GetRemoteZhabanStock(ctx context.Context, date string) ([]*model.EasyMoneyLimitUpStock, error) {
+	return nil, fmt.Errorf("not implemented")
+}

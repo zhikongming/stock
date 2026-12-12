@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>盘中/盘后复盘 - 股票分析系统</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/normalize/8.0.1/normalize.min.css">
+    <link rel="stylesheet" href="./common.css">
+    <script src="./common.js"></script>
+    <style>
+        /* ====== 市场仪表盘 ====== */
+        .market-dashboard {
+            display: grid;
+            grid-template-columns: 2fr 1fr 1fr 1fr;
+            gap: 1px;
+            background: #e2e8f0;
+            border-radius: 14px;
+            overflow: hidden;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.06);
+            margin-bottom: 28px;
+        }
+        .db-cell {
+            background: #fff;
+            padding: 22px 20px;
+            text-align: center;
+            position: relative;
+        }
+        .db-cell:first-child { text-align: left; padding: 22px 28px; }
+        .db-label {
+            font-size: 0.8rem;
+            color: #64748b;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 10px;
+        }
+        .db-big-num {
+            font-size: 2.2rem;
+            font-weight: 700;
+            font-family: 'SF Mono', Consolas, monospace;
+            line-height: 1.1;
+        }
+        .db-pct { font-size: 1rem; margin-top: 4px; font-weight: 500; }
+        .db-up { color: #dc2626; }
+        .db-down { color: #16a34a; }
+        .db-warn { color: #c2410c; }
+        .db-tag-row {
+            display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px;
+        }
+
+        /* 涨跌合并条 */
+        .updown-bar {
+            display: flex; height: 8px; border-radius: 4px; overflow: hidden;
+            margin-top: 12px; background: #e2e8f0;
+        }
+        .updown-bar .up-part { background: #dc2626; transition: width .6s; }
+        .updown-bar .down-part { background: #16a34a; transition: width .6s; }
+
+        /* ====== 情绪卡片 ====== */
+        .sentiment-section {
+            background: #fff;
+            border-radius: 14px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.06);
+            padding: 24px 28px;
+            margin-bottom: 24px;
+        }
+        .sentiment-header {
+            display: flex; align-items: center; justify-content: space-between;
+            margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px solid #f1f5f9;
+        }
+        .sentiment-title {
+            font-size: 1.15rem; font-weight: 600; color: #1e293b;
+            display: flex; align-items: center; gap: 10px;
+        }
+        .sentiment-title i { font-size: 1.1rem; }
+        .sentiment-metrics {
+            display: grid; gap: 12px;
+            margin-bottom: 16px;
+        }
+        .sentiment-metrics.two-col { grid-template-columns: repeat(2, 1fr); }
+        .sentiment-metrics.three-col { grid-template-columns: repeat(3, 1fr); }
+        .metric-box {
+            background: #f8fafc; border: 1px solid #e2e8f0;
+            border-radius: 10px; padding: 14px 16px;
+        }
+        .metric-box .m-label { font-size: 0.78rem; color: #64748b; }
+        .metric-box .m-value {
+            font-size: 1.3rem; font-weight: 700; font-family: 'SF Mono', Consolas, monospace;
+            margin-top: 4px;
+        }
+
+        .score-badge {
+            display: inline-flex; align-items: center; gap: 5px;
+            padding: 5px 14px; border-radius: 20px;
+            font-size: 0.82rem; font-weight: 600;
+        }
+        .score-excellent { background: #dcfce7; color: #15803d; }
+        .score-normal { background: #fef9c3; color: #a16207; }
+        .score-poor { background: #fee2e2; color: #b91c1c; }
+
+        .stock-tags { display: flex; flex-wrap: wrap; gap: 7px; }
+        .stk-tag {
+            display: inline-flex; align-items: center; gap: 4px;
+            padding: 4px 10px; border-radius: 6px;
+            font-size: 0.82rem; font-weight: 500;
+            cursor: pointer; transition: transform .15s, box-shadow .15s;
+            text-decoration: none;
+        }
+        .stk-tag:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,0.12); }
+        .stk-tag.blue { background: #dbeafe; color: #1d4ed8; }
+        .stk-tag.blue:hover { background: #bfdbfe; }
+        .stk-tag.red { background: #fee2e2; color: #b91c1c; }
+        .stk-tag.orange { background: #fed7aa; color: #c2410c; }
+        .stk-tag.green { background: #dcfce7; color: #15803d; }
+
+        .empty-tip { color: #94a3b8; font-size: 0.9rem; }
+
+        /* 响应式 */
+        @media (max-width: 900px) {
+            .market-dashboard { grid-template-columns: repeat(2, 1fr); }
+        }
+        @media (max-width: 600px) {
+            .market-dashboard { grid-template-columns: 1fr; }
+            .db-cell:first-child { text-align: center; }
+            .sentiment-metrics.two-col, .sentiment-metrics.three-col { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1><i class="fas fa-tachometer-alt"></i> 盘中复盘</h1>
+        <p>市场情绪实时监控 · 把握盘中脉搏</p>
+    </div>
+
+    <div class="container">
+        <div id="main-content">
+            <div class="empty-state">
+                <i class="fas fa-spinner fa-spin"></i>
+                <h3>加载中...</h3>
+            </div>
+        </div>
+    </div>
+    
+    <div class="footer">
+        <p>股票分析系统 &copy; 2025 | 仅供学习参考</p>
+    </div>
+
+    <script>
+        // ========== 渲染热点板块与个股（从 market/data 的 hot_stocks 按 topic 分组） ==========
+        function renderHotTopicSection(hotStocks) {
+            if (!hotStocks || hotStocks.length === 0) {
+                return `<div class="sentiment-section">
+                    <div class="sentiment-header">
+                        <div class="sentiment-title">
+                            <i class="fas fa-fire" style="color:#f59e0b;"></i>
+                            热点板块与个股
+                        </div>
+                    </div>
+                    <div class="empty-tip"><i class="fas fa-inbox"></i> 暂无热点数据</div>
+                </div>`;
+            }
+            // 按 topic 字段分组
+            const groupMap = {};
+            hotStocks.forEach(s => {
+                const key = s.topic || '其他';
+                if (!groupMap[key]) groupMap[key] = [];
+                groupMap[key].push(s);
+            });
+            const topics = Object.keys(groupMap);
+            const topicColors = ['blue', 'red', 'orange', 'green'];
+            let html = `<div class="sentiment-section">
+                <div class="sentiment-header">
+                    <div class="sentiment-title">
+                        <i class="fas fa-fire" style="color:#f59e0b;"></i>
+                        热点板块与个股
+                    </div>
+                </div>`;
+            topics.forEach((topic, idx) => {
+                const color = topicColors[idx % topicColors.length];
+                const stocks = groupMap[topic];
+                html += `<div style="display:flex;align-items:flex-start;gap:10px;margin-bottom:10px;">
+                    <span class="stk-tag ${color}" style="cursor:default;font-weight:700;background:#1e293b;color:#fff;white-space:nowrap;flex-shrink:0;">
+                        # ${topic}
+                    </span>
+                    <div style="display:flex;flex-wrap:wrap;gap:6px;">`;
+                stocks.forEach(s => {
+                    const pctStr = s.percent != null ? (s.percent >= 0 ? '+' : '') + s.percent.toFixed(2) + '%' : '';
+                    const cls = s.percent > 0 ? 'red' : s.percent < 0 ? 'green' : 'blue';
+                    html += `<a class="stk-tag ${cls}" onclick="jumpToXueqiu('${s.code}')">
+                        ${s.name}<small style="opacity:0.8;">${pctStr}</small>
+                    </a>`;
+                });
+                html += `</div></div>`;
+            });
+            html += `</div>`;
+            return html;
+        }
+
+        function renderIntradayReview(data) {
+            const container = document.getElementById('main-content');
+            if (!data) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <i class="fas fa-database"></i>
+                        <h3>暂无数据</h3>
+                        <p>请检查 /market/data 接口是否有返回数据</p>
+                    </div>`;
+                return;
+            }
+
+            // ========== 解析 market data 字段 ==========
+            const upCount = data.up_stock_count || 0;
+            const downCount = data.down_stock_count || 0;
+            const upPercent = data.up_stock_percent || '0.00';
+            const limitUpCount = data.limit_up_stock_count || 0;
+            const limitDownCount = data.limit_down_stock_count || 0;
+            const limitDownList = data.limit_down_stocks || [];
+            const yesterdayList = data.yesterday_limit_up_stocks || [];
+            const avgPct = data.yesterday_limit_up_percent || 0;
+            const zhabanList = data.zhaban_stocks || [];
+            const zhabanCount = zhabanList.length;
+
+            // ========== 计算打板情绪评分 ==========
+            let upTodayCount = 0;
+            yesterdayList.forEach(s => { if (s.change > 0) upTodayCount++; });
+            const yesterdayUpRate = yesterdayList.length > 0 ? upTodayCount / yesterdayList.length : 0;
+            let dbText, dbClass;
+            if (yesterdayList.length === 0) { dbText = '暂无数据'; dbClass = 'score-normal'; }
+            else if (yesterdayUpRate > 0.70 && avgPct > 2) { dbText = '优秀'; dbClass = 'score-excellent'; }
+            else if (yesterdayUpRate > 0.50 && avgPct > 0) { dbText = '一般'; dbClass = 'score-normal'; }
+            else { dbText = '较差'; dbClass = 'score-poor'; }
+
+            // ========== 计算高潮情绪评分 ==========
+            const sealRate = (limitUpCount + zhabanCount) > 0 ? limitUpCount / (limitUpCount + zhabanCount) : 0;
+            let hcText, hcClass;
+            if (limitUpCount === 0 && zhabanCount === 0) { hcText = '暂无数据'; hcClass = 'score-normal'; }
+            else if (sealRate >= 0.70) { hcText = '优秀'; hcClass = 'score-excellent'; }
+            else if (sealRate >= 0.50) { hcText = '一般'; hcClass = 'score-normal'; }
+            else { hcText = '较差'; hcClass = 'score-poor'; }
+
+            // ========== 开始构建 HTML ==========
+            let html = '';
+
+            // 1. 顶部市场仪表盘
+            const total = upCount + downCount;
+            const upBarPct = total > 0 ? (upCount / total * 100) : 50;
+            html += `<div class="market-dashboard">
+                <div class="db-cell">
+                    <div class="db-label"><i class="fas fa-chart-line"></i> 涨跌分布</div>
+                    <div>
+                        <span class="db-big-num db-up">${upCount}</span>
+                        <span style="color:#94a3b8;font-size:1rem;margin:0 6px;">/</span>
+                        <span class="db-big-num db-down">${downCount}</span>
+                    </div>
+                    <div class="updown-bar">
+                        <div class="up-part" style="width:${upBarPct}%"></div>
+                        <div class="down-part" style="width:${100-upBarPct}%"></div>
+                    </div>
+                    <div class="db-pct" style="color:#64748b;margin-top:6px;">
+                        上涨占比 <strong style="color:${upPercent >= 50 ? '#dc2626' : '#16a34a'};">${upPercent}%</strong>
+                    </div>
+                </div>
+                <div class="db-cell">
+                    <div class="db-label"><i class="fas fa-arrow-trend-up"></i> 涨停</div>
+                    <div class="db-big-num db-up">${limitUpCount}</div>
+                    <div style="margin-top:8px;">
+                        <a href="./limit_up.html" target="_blank" class="stk-tag blue" style="background:#f0f9ff;">
+                            <i class="fas fa-layer-group"></i> 查看梯队
+                        </a>
+                    </div>
+                </div>
+                <div class="db-cell">
+                    <div class="db-label"><i class="fas fa-arrow-trend-down"></i> 跌停</div>
+                    <div class="db-big-num db-down">${limitDownCount}</div>
+                </div>
+                <div class="db-cell">
+                    <div class="db-label"><i class="fas fa-bomb"></i> 炸板</div>
+                    <div class="db-big-num db-warn">${zhabanCount}</div>
+                </div>
+            </div>`;
+
+            // 跌停股票列表
+            if (limitDownList.length > 0) {
+                html += `<div class="sentiment-section" style="padding:16px 28px;margin-top:-4px;">
+                    <div style="display:flex;align-items:center;gap:12px;margin-bottom:4px;">
+                        <span style="font-size:0.85rem;color:#64748b;">跌停股票</span>
+                        <div class="stock-tags">`;
+                limitDownList.forEach(s => {
+                    html += `<a class="stk-tag red" onclick="jumpToXueqiu('${s.code}')">
+                        ${s.name}<small style="opacity:0.7;">(${s.industry_name||'-'})</small>
+                    </a>`;
+                });
+                html += `</div></div></div>`;
+            }
+
+            // 2. 热点板块（从 market/data.hot_stocks 按 topic 分组）
+            html += renderHotTopicSection(data.hot_stocks);
+
+            // 3. 打板情绪
+            html += `<div class="sentiment-section">
+                <div class="sentiment-header">
+                    <div class="sentiment-title">
+                        <i class="fas fa-hammer" style="color:#a855f7;"></i>
+                        打板情绪 · 昨日涨停今日表现
+                    </div>
+                    <span class="score-badge ${dbClass}">
+                        <i class="fas fa-${dbText==='优秀'?'check-circle':dbText==='较差'?'times-circle':'minus-circle'}"></i>
+                        ${dbText}
+                    </span>
+                </div>
+                <div class="sentiment-metrics two-col">
+                    <div class="metric-box">
+                        <div class="m-label">今日上涨率 <span style="color:#94a3b8;">(>70%优秀)</span></div>
+                        <div class="m-value ${yesterdayUpRate>0.7?'db-up':yesterdayUpRate>0.5?'':'db-down'}">
+                            ${yesterdayList.length > 0 ? (yesterdayUpRate * 100).toFixed(1) + '%' : '-'}
+                        </div>
+                    </div>
+                    <div class="metric-box">
+                        <div class="m-label">平均涨幅 <span style="color:#94a3b8;">(>2%优秀)</span></div>
+                        <div class="m-value ${avgPct>2?'db-up':avgPct>0?'':'db-down'}">
+                            ${avgPct != null ? (avgPct >= 0 ? '+' : '') + avgPct.toFixed(2) + '%' : '-'}
+                        </div>
+                    </div>
+                </div>`;
+            if (yesterdayList.length > 0) {
+                html += `<div class="stock-tags">`;
+                yesterdayList.forEach(s => {
+                    const pctStr = s.change != null ? (s.change >= 0 ? '+' : '') + s.change.toFixed(2) + '%' : '';
+                    const cls = s.change > 0 ? 'red' : s.change < 0 ? 'green' : 'blue';
+                    html += `<a class="stk-tag ${cls}" onclick="jumpToXueqiu('${s.code}')">
+                        ${s.name}<small style="opacity:0.8;">${pctStr}</small>
+                    </a>`;
+                });
+                html += `</div>`;
+            } else {
+                html += `<div class="empty-tip"><i class="fas fa-inbox"></i> 暂无昨日涨停数据</div>`;
+            }
+            html += `</div>`;
+
+            // 4. 高潮情绪
+            html += `<div class="sentiment-section">
+                <div class="sentiment-header">
+                    <div class="sentiment-title">
+                        <i class="fas fa-bolt" style="color:#f59e0b;"></i>
+                        高潮情绪 · 封板率
+                    </div>
+                    <span class="score-badge ${hcClass}">
+                        <i class="fas fa-${hcText==='优秀'?'check-circle':hcText==='较差'?'times-circle':'minus-circle'}"></i>
+                        ${hcText}
+                    </span>
+                </div>
+                <div class="sentiment-metrics three-col">
+                    <div class="metric-box">
+                        <div class="m-label">涨停封板</div>
+                        <div class="m-value db-up">${limitUpCount}</div>
+                    </div>
+                    <div class="metric-box">
+                        <div class="m-label">炸板</div>
+                        <div class="m-value db-warn">${zhabanCount}</div>
+                    </div>
+                    <div class="metric-box">
+                        <div class="m-label">封板率 <span style="color:#94a3b8;">(≥70%优秀)</span></div>
+                        <div class="m-value ${sealRate>=0.7?'db-up':sealRate>=0.5?'':'db-down'}">
+                            ${((sealRate) * 100).toFixed(1)}%
+                        </div>
+                    </div>
+                </div>`;
+            if (zhabanList.length > 0) {
+                html += `<div style="margin-top:4px;">
+                    <div style="font-size:0.85rem;color:#64748b;margin-bottom:8px;">炸板股票</div>
+                    <div class="stock-tags">`;
+                zhabanList.forEach(s => {
+                    const pctStr = s.change != null ? (s.change >= 0 ? '+' : '') + s.change.toFixed(2) + '%' : '';
+                    html += `<a class="stk-tag orange" onclick="jumpToXueqiu('${s.code}')">
+                        ${s.name}<small style="opacity:0.8;">${pctStr}</small>
+                    </a>`;
+                });
+                html += `</div></div>`;
+            } else if (limitUpCount > 0) {
+                html += `<div class="empty-tip"><i class="fas fa-check-circle" style="color:#22c55e;"></i> 暂无炸板，情绪较好</div>`;
+            } else {
+                html += `<div class="empty-tip"><i class="fas fa-inbox"></i> 暂无数据</div>`;
+            }
+            html += `</div>`;
+
+            container.innerHTML = html;
+        }
+
+        document.addEventListener('DOMContentLoaded', async function() {
+            try {
+                const resp = await fetchMarketData();
+                renderIntradayReview(resp);
+            } catch (err) {
+                document.getElementById('main-content').innerHTML = `
+                    <div class="empty-state">
+                        <i class="fas fa-exclamation-triangle"></i>
+                        <h3>加载失败</h3>
+                        <p>${err.message || err}</p>
+                    </div>`;
+            }
+        });
+    </script>
+</body>
+</html>
